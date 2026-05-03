@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quest for the Sunstone</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;display:flex;justify-content:center;padding:10px;font-family:Georgia,serif}
+#g{width:680px;background:#1a1008;color:#e8d5a3}
+#sc{display:block;width:680px;height:300px;cursor:crosshair}
+#nar{background:#0d0800;border-top:2px solid #5a3e1b;padding:7px 12px;font-size:12px;color:#c8b47a;min-height:44px;font-style:italic;line-height:1.5}
+#uirow{display:flex;border-top:1px solid #5a3e1b}
+#inv{flex:1;background:#140e04;padding:6px;min-height:70px;max-height:88px;overflow-y:auto;border-right:1px solid #5a3e1b}
+#invlbl{font-size:10px;color:#8a6a3a;margin-bottom:3px;text-transform:uppercase}
+#invitems{display:flex;flex-wrap:wrap;gap:3px}
+.ii{background:#2a1e08;border:1px solid #6a4e22;border-radius:3px;padding:2px 6px;font-size:11px;cursor:pointer;color:#e8d5a3}
+.ii:hover,.ii.sel{background:#4a3010;border-color:#c8a050;color:#ffd878}
+#acts{width:145px;background:#140e04;padding:6px;display:flex;flex-direction:column;gap:3px}
+.ab{background:#2a1e08;border:1px solid #4a3010;border-radius:3px;padding:3px 6px;font-size:11px;cursor:pointer;color:#e8d5a3;text-align:left}
+.ab:hover,.ab.on{background:#4a3010;border-color:#c8a050;color:#ffd878}
+#svrow{display:flex;gap:4px;background:#0d0800;padding:4px 8px;border-top:1px solid #5a3e1b}
+.sb{background:#2a1e08;border:1px solid #5a3e1b;border-radius:3px;padding:3px 8px;font-size:11px;cursor:pointer;color:#c8b47a;flex:1}
+.sb:hover{background:#3a2810;color:#ffd878}
+#scrow{background:#0d0800;padding:3px 10px;border-top:1px solid #5a3e1b;font-size:11px;color:#8a6a3a}
+#scrow span{color:#c8b47a}
+#dlg{display:none;position:absolute;bottom:6px;left:6px;right:6px;background:rgba(5,2,0,.97);border:1px solid #c8a050;border-radius:4px;padding:8px;font-size:12px;color:#ffd878;z-index:10;max-height:195px;overflow-y:auto}
+#dlgspk{font-weight:bold;color:#ff9944;margin-bottom:3px}
+#dlgch{margin-top:5px;display:flex;flex-direction:column;gap:3px}
+.dc{background:#2a1e08;border:1px solid #4a3010;border-radius:3px;padding:3px 7px;font-size:11px;cursor:pointer;color:#e8d5a3;text-align:left}
+.dc:hover{background:#4a3010;color:#ffd878}
+#hlbl{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#ffd878;font-size:11px;padding:2px 8px;border-radius:8px;pointer-events:none;display:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="g">
+<div style="position:relative">
+  <canvas id="sc" width="680" height="300"></canvas>
+  <div id="hlbl"></div>
+  <div id="dlg"><div id="dlgspk"></div><div id="dlgtxt"></div><div id="dlgch"></div></div>
+</div>
+<div id="nar">Welcome to Quest for the Sunstone! The sorcerer Malachar has stolen the Sunstone from Ashenmere. Use the action buttons and click things in the scene to interact.</div>
+<div id="uirow">
+  <div id="inv"><div id="invlbl">Inventory</div><div id="invitems"></div></div>
+  <div id="acts">
+    <button class="ab on" id="b-look" onclick="sa('look')">Look</button>
+    <button class="ab" id="b-talk" onclick="sa('talk')">Talk</button>
+    <button class="ab" id="b-take" onclick="sa('take')">Take</button>
+    <button class="ab" id="b-use" onclick="sa('use')">Use</button>
+    <button class="ab" id="b-walk" onclick="sa('walk')">Walk</button>
+    <button class="ab" onclick="showMap()">Map</button>
+  </div>
+</div>
+<div id="svrow">
+  <button class="sb" onclick="sv()">Save</button>
+  <button class="sb" onclick="ld()">Load</button>
+  <button class="sb" onclick="ng()">New Game</button>
+</div>
+<div id="scrow">Score: <span id="sc2">0</span>/250 &nbsp;|&nbsp; <span id="sn">Village of Ashenmere</span> &nbsp;|&nbsp; <span id="ca">Looking</span></div>
+</div>
+<script>
+var C=document.getElementById('sc'),X=C.getContext('2d'),W=680,H=300;
+var G={act:'look',scene:'village',score:0,inv:[],f:{},sel:null,hx:340,hy:220,ht:null,hw:false,af:0,dlg:false};
+var INAMES={bucket:'Bucket',iron_key:'Iron Key',lucky_coin:'Lucky Coin',gold_coin:'Gold Coin',mushroom:'Purple Mushroom',berries:'Red Berries',herb_pouch:'Herb Pouch',rope:'Rope',torch:'Torch',libpass:'Library Pass',ale:'Ale Mug',sunstone:'THE SUNSTONE',cheese:'Rotten Cheese',token:'Grimy Token',pickaxe:'Pickaxe',crystal:'Crystal Shard',mirror:'Mirror Shard',reeds:'Swamp Reeds',fishbone:'Fish Bone',smoke:'Smoke Bomb',scroll:'Ancient Scroll',amulet:'Silver Amulet',catfish:'Dead Catfish',blindkey:'Blind Key'};
+
+function nar(t){document.getElementById('nar').textContent=t;}
+function ai(id){if(!G.inv.includes(id)){G.inv.push(id);ri();}}
+function ri2(id){G.inv=G.inv.filter(function(x){return x!==id;});if(G.sel===id)G.sel=null;ri();}
+function as2(n){G.score=Math.min(250,G.score+n);document.getElementById('sc2').textContent=G.score;}
+function ri(){
+  var el=document.getElementById('invitems');el.innerHTML='';
+  G.inv.forEach(function(id){
+    var b=document.createElement('button');
+    b.className='ii'+(G.sel===id?' sel':'');
+    b.textContent=INAMES[id]||id;
+    b.onclick=function(){G.sel=(G.sel===id)?null:id;ri();if(G.sel)nar('Holding '+INAMES[G.sel]+'. Click something to use it.');};
+    el.appendChild(b);
+  });
+}
+function sa(a){
+  G.act=a;
+  document.querySelectorAll('.ab').forEach(function(b){b.classList.remove('on');});
+  var btn=document.getElementById('b-'+a);if(btn)btn.classList.add('on');
+  document.getElementById('ca').textContent=a.charAt(0).toUpperCase()+a.slice(1)+'ing';
+}
+function gs(s){
+  G.scene=s;G.ht=null;G.hw=false;G.dlg=false;
+  document.getElementById('dlg').style.display='none';
+  var nm={village:'Village of Ashenmere',inn:'Tarnished Flagon Inn',dirty_tavern:"Sludge's Pit",forest:'Dark Forest',swamp:'Murkmoor Swamp',library:'Ancient Library',mountain:'Mountain Pass',cave:'Crystal Cave',castle:'Castle Ashenmere',tower:"Malachar's Tower"};
+  document.getElementById('sn').textContent=nm[s]||s;
+  if(SE[s])SE[s]();
+}
+function od(npc,ch){
+  G.dlg=true;
+  var nm={aldric:'Old Aldric',troll:'Grork the Troll',malachar:'Malachar',mina:'Herbalist Mina',berta:'Innkeeper Berta',merchant:'Merchant',sludge:'Sludge',witch:'Swamp Witch Grela',librarian:'Librarian Oswin',guard:'Castle Guard',ghost:'Ghost of Cedric',beggar:'Blind Beggar'};
+  var db=document.getElementById('dlg');db.style.display='block';
+  document.getElementById('dlgspk').textContent=nm[npc]||npc;
+  document.getElementById('dlgtxt').textContent='';
+  var dc=document.getElementById('dlgch');dc.innerHTML='';
+  ch.forEach(function(c){
+    var b=document.createElement('button');b.className='dc';b.textContent=c.t;
+    b.onclick=function(){
+      var r=typeof c.r==='function'?c.r():c.r;
+      document.getElementById('dlgtxt').textContent=r;
+      dc.innerHTML='';
+      if(c.fn)c.fn();
+      if(!c.end){var co=document.createElement('button');co.className='dc';co.textContent='[Continue]';co.onclick=function(){od(npc,ch);};dc.appendChild(co);}
+      var en=document.createElement('button');en.className='dc';en.textContent='[Farewell]';en.onclick=function(){cd();};dc.appendChild(en);
+    };
+    dc.appendChild(b);
+  });
+}
+function cd(){G.dlg=false;document.getElementById('dlg').style.display='none';}
+function sv(){
+  try{localStorage.setItem('qss3',JSON.stringify({s:G.scene,sc:G.score,i:[...G.inv],f:Object.assign({},G.f),x:G.hx,y:G.hy}));nar('Game saved!');}
+  catch(e){nar('Could not save.');}
+}
+function ld(){
+  try{
+    var r=localStorage.getItem('qss3');
+    if(!r){nar('No save found.');return;}
+    var d=JSON.parse(r);
+    G.scene=d.s;G.score=d.sc;G.inv=[...d.i];G.f=Object.assign({},d.f);
+    G.hx=d.x||340;G.hy=d.y||220;G.dlg=false;G.ht=null;G.hw=false;G.sel=null;
+    document.getElementById('dlg').style.display='none';
+    document.getElementById('sc2').textContent=G.score;
+    ri();nar('Game loaded!');
+  }catch(e){nar('Save corrupted.');}
+}
+function ng(){
+  G={act:'look',scene:'village',score:0,inv:[],f:{},sel:null,hx:340,hy:220,ht:null,hw:false,af:0,dlg:false};
+  document.getElementById('dlg').style.display='none';
+  document.getElementById('sc2').textContent=0;
+  ri();gs('village');
+}
+function showMap(){
+  var scenes=[['village','Village of Ashenmere'],['inn','Tarnished Flagon Inn'],['dirty_tavern',"Sludge's Pit",'tavern_known'],['forest','Dark Forest'],['swamp','Murkmoor Swamp','visited_forest'],['library','Ancient Library','has_map'],['mountain','Mountain Pass'],['cave','Crystal Cave','visited_mountain'],['castle','Castle Ashenmere','visited_mountain'],['tower',"Malachar's Tower",'troll_paid']];
+  var msg='--- WORLD MAP ---\n';
+  scenes.forEach(function(s){
+    var locked=s[2]&&!G.f[s[2]];
+    msg+=(G.scene===s[0]?'> ':(locked?'? ':'. '))+s[1]+(locked?' (locked)':'')+'\n';
+  });
+  nar(msg+'\nTravel using the arrows in each scene.');
+}
+var SE={
+  village:function(){if(!G.f.vi){G.f.vi=true;nar('You stand in Ashenmere. The Sunstone has been stolen by Malachar and darkness is spreading. Talk to Old Aldric and explore everything!');}},
+  inn:function(){nar('The Tarnished Flagon Inn. Warm and smoky inside.');},
+  dirty_tavern:function(){if(!G.f.ti){G.f.ti=true;as2(15);nar("The smell hits you first. Rotting fish, unwashed patrons, something that might be cheese. A sign reads: SLUDGE'S PIT. WHO WOULD COME HERE?");}else nar('Still smells terrible. Somehow worse the second time.');},
+  forest:function(){G.f.visited_forest=true;if(!G.f.fi){G.f.fi=true;nar('The forest is dense and gloomy. A murky path leads west toward the swamp.');}else nar('The dark forest again.');},
+  swamp:function(){if(!G.f.si){G.f.si=true;as2(10);nar('Murkmoor Swamp. Thick mist and strange lights. The witch Grela crouches by her fire.');}},
+  library:function(){if(!G.f.li){G.f.li=true;as2(10);nar('The Ancient Library of Vorn. Dust and old books everywhere. A gaunt librarian peers at you.');}},
+  mountain:function(){G.f.visited_mountain=true;if(!G.f.mi){G.f.mi=true;nar('A narrow mountain pass. A massive troll blocks the only bridge. A dark cave entrance is to the west.');}else nar('The troll eyes you with calculating hunger.');},
+  cave:function(){if(!G.f.ci){G.f.ci=true;as2(10);nar('A glittering cave full of crystals that hum with magical resonance. Something massive hisses in the darkness.');}},
+  castle:function(){if(!G.f.cci){G.f.cci=true;as2(10);nar('Castle Ashenmere. Half-abandoned since the Sunstone was stolen. A single exhausted guard remains.');}},
+  tower:function(){if(!G.f.tw){G.f.tw=true;nar("Malachar's Tower! Lightning crackles. The Sunstone glows on its pedestal. Malachar watches you coldly.");}else if(G.f.md){nar('The tower is quiet. Malachar is gone.');}else{nar('Malachar stands between you and the Sunstone.');}}
+};
+
+var HS={
+  village:[
+    {id:'well',x:148,y:178,w:52,h:46,lbl:'Stone Well'},
+    {id:'inn',x:470,y:108,w:130,h:142,lbl:'Tarnished Flagon Inn'},
+    {id:'smith',x:38,y:148,w:98,h:118,lbl:'Blacksmith Shop'},
+    {id:'board',x:292,y:183,w:58,h:62,lbl:'Notice Board'},
+    {id:'aldric',x:382,y:182,w:48,h:68,lbl:'Old Aldric'},
+    {id:'north',x:282,y:0,w:118,h:40,lbl:'Road North to Forest'},
+    {id:'coin',x:222,y:248,w:22,h:16,lbl:'Something glinting'},
+    {id:'alley',x:0,y:148,w:36,h:122,lbl:'Dark Alley'}
+  ],
+  inn:[
+    {id:'berta',x:468,y:150,w:70,h:120,lbl:'Innkeeper Berta'},
+    {id:'merchant',x:188,y:160,w:70,h:110,lbl:'Traveling Merchant'},
+    {id:'ale',x:338,y:212,w:40,h:34,lbl:'Mug of Ale'},
+    {id:'exit',x:282,y:270,w:118,h:30,lbl:'Exit to Village'}
+  ],
+  dirty_tavern:[
+    {id:'sludge',x:418,y:150,w:82,h:120,lbl:'Sludge'},
+    {id:'rat',x:128,y:238,w:42,h:32,lbl:'A Very Large Rat'},
+    {id:'cheese',x:298,y:252,w:38,h:22,lbl:'Something on the floor'},
+    {id:'barrel',x:558,y:168,w:62,h:102,lbl:'Suspicious Barrel'},
+    {id:'beggar',x:228,y:198,w:58,h:98,lbl:'Blind Beggar'},
+    {id:'shelf',x:548,y:128,w:82,h:42,lbl:'Cluttered Shelf'},
+    {id:'texit',x:282,y:270,w:118,h:30,lbl:'Exit (thank goodness)'}
+  ],
+  forest:[
+    {id:'mushroom',x:108,y:212,w:48,h:34,lbl:'Strange Mushroom'},
+    {id:'fox',x:388,y:222,w:68,h:58,lbl:'Injured Fox'},
+    {id:'htree',x:542,y:128,w:78,h:142,lbl:'Hollow Tree'},
+    {id:'fsouth',x:282,y:270,w:118,h:30,lbl:'Road South to Village'},
+    {id:'fnorth',x:282,y:0,w:118,h:40,lbl:'Road North to Mountains'},
+    {id:'berries',x:242,y:232,w:40,h:30,lbl:'Red Berries'},
+    {id:'fswamp',x:0,y:128,w:40,h:102,lbl:'Path West to Swamp'},
+    {id:'stone',x:198,y:178,w:52,h:58,lbl:'Ancient Stone'}
+  ],
+  swamp:[
+    {id:'witch',x:458,y:148,w:82,h:132,lbl:'Swamp Witch Grela'},
+    {id:'reeds',x:148,y:218,w:52,h:52,lbl:'Tall Reeds'},
+    {id:'fish',x:298,y:258,w:58,h:32,lbl:'Dead Fish'},
+    {id:'ghost',x:238,y:128,w:62,h:102,lbl:'Ghostly Figure'},
+    {id:'chest',x:548,y:218,w:72,h:52,lbl:'Sunken Chest'},
+    {id:'seast',x:638,y:128,w:42,h:102,lbl:'Road East to Forest'}
+  ],
+  library:[
+    {id:'libr',x:298,y:148,w:72,h:122,lbl:'Librarian Oswin'},
+    {id:'shelfa',x:38,y:78,w:82,h:182,lbl:'History Shelf'},
+    {id:'shelfb',x:558,y:78,w:82,h:182,lbl:'Magic Shelf'},
+    {id:'tome',x:198,y:198,w:62,h:42,lbl:'Open Book on Desk'},
+    {id:'wall',x:638,y:78,w:42,h:222,lbl:'Stone Wall'},
+    {id:'lexit',x:282,y:270,w:118,h:30,lbl:'Exit Library'}
+  ],
+  mountain:[
+    {id:'troll',x:268,y:182,w:88,h:98,lbl:'Bridge Troll'},
+    {id:'bridge',x:228,y:242,w:198,h:42,lbl:'Old Stone Bridge'},
+    {id:'mrope',x:542,y:202,w:38,h:48,lbl:'Coiled Rope'},
+    {id:'msouth',x:282,y:270,w:118,h:30,lbl:'Road South to Forest'},
+    {id:'mnorth',x:282,y:0,w:118,h:40,lbl:'Road North to Tower'},
+    {id:'caven',x:0,y:98,w:42,h:142,lbl:'Cave Entrance'}
+  ],
+  cave:[
+    {id:'crystalw',x:98,y:98,w:208,h:162,lbl:'Crystal Wall'},
+    {id:'snake',x:378,y:198,w:102,h:72,lbl:'Enormous Snake'},
+    {id:'pickw',x:498,y:198,w:52,h:82,lbl:'Pickaxe in Wall'},
+    {id:'cvchest',x:578,y:188,w:68,h:58,lbl:'Ancient Chest'},
+    {id:'cvexit',x:0,y:128,w:42,h:102,lbl:'Cave Exit'}
+  ],
+  castle:[
+    {id:'guard',x:338,y:158,w:72,h:132,lbl:'Castle Guard'},
+    {id:'cgate',x:268,y:78,w:142,h:122,lbl:'Castle Gate'},
+    {id:'wwell',x:98,y:198,w:68,h:72,lbl:'Wishing Well'},
+    {id:'statue',x:518,y:148,w:82,h:122,lbl:'Hero Statue'},
+    {id:'csouth',x:282,y:270,w:118,h:30,lbl:'Road South'}
+  ],
+  tower:[
+    {id:'mal',x:292,y:112,w:88,h:138,lbl:'Malachar'},
+    {id:'sstone',x:328,y:196,w:38,h:30,lbl:'The Sunstone'},
+    {id:'cage',x:88,y:142,w:88,h:108,lbl:'Iron Cage'},
+    {id:'tsouth',x:282,y:270,w:118,h:30,lbl:'Road South'},
+    {id:'tscroll',x:558,y:198,w:72,h:62,lbl:'Scroll on Floor'}
+  ]
+};
+var IT={
+village:{
+  well:{look:"An old stone well. Carved into the rim: HELP US.",take:"You cannot carry a well.",talk:"It is a well.",use:function(){if(G.inv.includes('bucket')&&!G.f.wu){G.f.wu=true;ai('iron_key');as2(10);nar('You lower the bucket and find an iron key at the bottom!');}else if(G.f.wu){nar('Already searched.');}else nar('The well is dry. You need something to lower down.');}},
+  board:{look:"REWARD: 100 gold for the Sunstone. Scrawled below: Ancient Library east of forest has secrets about Malachar.",take:"Cannot.",use:"...",talk:"It is a board."},
+  aldric:{look:"Old Aldric, former mayor. Exhausted and frightened.",take:"Cannot.",use:"...",talk:function(){od('aldric',[{t:"What happened?",r:"Malachar stole the Sunstone three nights ago. Without it crops fail and darkness spreads. You must retrieve it!",fn:function(){as2(5);}},{t:"How do I find him?",r:"North through the forest, across the mountain bridge. The troll needs TWO shiny things. There is also a swamp west of the forest where the witch knows Malachar's weakness.",fn:function(){as2(5);}},{t:"Can you help?",r:"Take my lucky coin. Also check the library east of the forest.",fn:function(){if(!G.f.ac){G.f.ac=true;ai('lucky_coin');as2(10);nar('Aldric gives you his lucky coin.');}}},{t:"Any secrets?",r:"There is a tavern in the alley behind the blacksmith. A shameful place. Do not tell anyone.",fn:function(){G.f.tavern_known=true;as2(5);}},{t:"Farewell.",r:"Go with courage!",end:true,fn:function(){cd();}}]);}},
+  smith:{look:"Closed and locked. You can see a bucket on a hook inside.",take:"Locked.",talk:"Nobody answers.",use:function(){if(G.inv.includes('iron_key')&&!G.f.bk){G.f.bk=true;ai('bucket');as2(10);nar('The iron key fits! You grab the old leather bucket.');}else if(G.f.bk){nar('Already done.');}else nar('Locked. Need a key.');}},
+  inn:{look:"The Tarnished Flagon Inn.",take:"Cannot.",talk:"You could go inside.",use:function(){gs('inn');},walk:function(){gs('inn');}},
+  north:{look:"Road north into the dark forest.",take:"...",talk:"...",walk:function(){gs('forest');},use:function(){gs('forest');}},
+  coin:{look:function(){return G.f.ct?"Just mud.":"Something gold glints near the well!";},talk:"A coin.",use:"Pick it up.",take:function(){if(!G.f.ct){G.f.ct=true;ai('gold_coin');as2(10);nar('You pick up a gold coin!');}else nar('Nothing left.');}},
+  alley:{look:function(){return G.f.tavern_known?"Dark alley. You can smell Sludge's Pit from here.":"A foul-smelling dark alley.";},take:"...",talk:"...",use:function(){if(G.f.tavern_known)gs('dirty_tavern');else nar('Too dark and too foul.');},walk:function(){if(G.f.tavern_known)gs('dirty_tavern');else nar('You decide against it.');}}
+},
+inn:{
+  berta:{look:"Innkeeper Berta. Kind-faced and deeply worried.",take:"Cannot.",use:"...",talk:function(){od('berta',[{t:"Latest news?",r:"A scholar left his library pass — the library is east of the forest. Take this torch.",fn:function(){if(!G.f.gt){G.f.gt=true;ai('torch');as2(8);}if(!G.f.gp){G.f.gp=true;ai('libpass');as2(5);}G.f.has_map=true;nar('Berta gives you a torch and a library pass.');}},{t:"Anything else?",r:"A mountain map a merchant left. Take it.",fn:function(){if(!G.f.gm){G.f.gm=true;G.f.has_map=true;as2(5);}}},{t:"Farewell.",r:"Stay safe!",end:true,fn:function(){cd();}}]);}},
+  merchant:{look:"A nervous traveling merchant.",take:"Cannot.",use:"...",talk:function(){od('merchant',[{t:"Selling anything?",r:"Map and library pass — take both. The troll needs TWO shiny things. The cave near the mountain has crystals that can shatter magical staves.",fn:function(){if(!G.f.gp){G.f.gp=true;ai('libpass');as2(5);}G.f.has_map=true;}},{t:"Farewell.",r:"Stay safe!",end:true,fn:function(){cd();}}]);}},
+  ale:{look:"A full mug of ale. Unclaimed.",talk:"It is a mug.",use:"Take it.",take:function(){if(!G.f.ga){G.f.ga=true;ai('ale');as2(5);nar('You take the mug of ale.');}else nar('Got it.');}},
+  exit:{look:"Exit to village.",take:"...",talk:"...",walk:function(){gs('village');},use:function(){gs('village');}}
+},
+dirty_tavern:{
+  sludge:{look:"Sludge. Covered in indeterminate substances. Grinning with complicated teeth.",take:"Cannot.",use:"...",talk:function(){od('sludge',[{t:"Who are you?",r:"Sludge! Best bar in the kingdom! Today's special is The Swamp Thing. Do not ask."},{t:"Anything useful?",r:"Grimy Token — gets you through the castle side gate. Found it in a customer.",fn:function(){if(!G.f.gto){G.f.gto=true;ai('token');as2(12);nar('Sludge slides a grimy token across the bar.');}}},{t:"Know Malachar?",r:"He used to drink here! Afraid of mirrors — his real name is Osric but he hates that.",fn:function(){G.f.mk=true;G.f.tn=true;as2(10);}},{t:"Why does anyone come here?",r:"AMBIANCE! Also I do not ask questions."},{t:"Farewell.",r:"Mystery Meat Tuesday!",end:true,fn:function(){cd();}}]);}},
+  rat:{look:"An enormous rat the size of a small dog. Unsettlingly intelligent.",take:"Absolutely not.",talk:function(){if(!G.f.rt){G.f.rt=true;as2(5);ai('mirror');nar('The rat squeaks and points under a table. You find a mirror shard!');}else nar('The rat shrugs at you.');},use:function(){if(G.inv.includes('cheese')&&!G.f.rf){G.f.rf=true;ri2('cheese');as2(10);if(!G.inv.includes('mirror'))ai('mirror');nar('You offer the cheese. The rat gives you a mirror shard!');}else nar('The rat looks expectant. Maybe it wants something?');}},
+  cheese:{look:function(){return G.f.tc?"Just floor.":"Something yellowish and alarming. Possibly cheese.";},talk:"Probably cheese.",use:"Pick it up.",take:function(){if(!G.f.tc){G.f.tc=true;ai('cheese');as2(5);nar('You pick up rotten cheese. Your hand smells bad.');}else nar('Already taken.');}},
+  barrel:{look:"A barrel with a suspicious false bottom.",take:"Too heavy.",talk:"It is a barrel.",use:function(){if(!G.f.bs){G.f.bs=true;as2(10);ai('smoke');nar('The false bottom reveals a smoke bomb!');}else nar('Empty.');}},
+  beggar:{look:"A blind beggar who notices everything.",take:"Cannot.",use:"...",talk:function(){od('beggar',[{t:"Tell me secrets.",r:"Malachar's real name is Osric — speak it and his power wavers. A mirror paralyses him. His staff is the source of his immortality. There is a Blind Key in the cave chest.",fn:function(){as2(15);G.f.bks=true;G.f.tn=true;G.f.mk=true;}},{t:"Need anything?",r:function(){if(G.inv.includes('gold_coin')||G.inv.includes('lucky_coin')){var c=G.inv.includes('gold_coin')?'gold_coin':'lucky_coin';ri2(c);as2(10);ai('amulet');return "Thank you! Here is a silver amulet I found years ago.";}return "A coin would be kind.";},fn:function(){}},{t:"Farewell.",r:"Stay safe.",end:true,fn:function(){cd();}}]);}},
+  shelf:{look:"A shelf of bottles and unidentifiable objects.",take:function(){if(!G.f.ss){G.f.ss=true;ai('fishbone');as2(5);nar('You find a large fish bone on the shelf.');}else nar('Already searched.');},use:"Rummage through it.",talk:"The shelf judges you."},
+  texit:{look:"The blessed exit.",take:"...",talk:"...",walk:function(){gs('village');},use:function(){gs('village');}}
+},
+forest:{
+  mushroom:{look:"A large purple mushroom with silver spots.",take:function(){if(!G.f.gmu){G.f.gmu=true;ai('mushroom');as2(5);nar('You pluck the mushroom.');}else nar('Got it.');},use:"Pick it up.",talk:"Mushrooms cannot talk."},
+  fox:{look:"A small red fox with a wounded paw and intelligent amber eyes.",take:"Cannot take a wild animal!",talk:function(){if(!G.f.fh)nar('The fox whimpers and licks its paw.');else if(!G.f.fg){G.f.fg=true;ai('herb_pouch');as2(15);nar('The healed fox brings you a herb pouch!');}else nar('The fox wags its tail.');},use:function(){if(G.inv.includes('berries')&&!G.f.fh){G.f.fh=true;ri2('berries');as2(20);ai('herb_pouch');G.f.fg=true;nar('You offer the berries. The fox heals and brings you a herb pouch!');}else if(G.f.fh){nar('Already healed!');}else nar('Maybe the fox wants something to eat...');}},
+  htree:{look:"A massive hollow tree. Dark inside.",take:"Too big.",talk:"Trees do not usually talk.",use:function(){if(G.inv.includes('torch')&&!G.f.ts){G.f.ts=true;as2(10);ai('rope');nar("With the torch you find a satchel inside! Contains rope and a note: Troll needs TWO shiny things. Cave pickaxe gets crystals.");}else if(G.f.ts){nar('Already searched.');}else nar('Too dark. Need a light.');}},
+  berries:{look:"Clusters of glowing red berries.",take:function(){if(!G.f.gb){G.f.gb=true;ai('berries');as2(5);nar('You pick the glowing berries.');}else nar('Got them.');},use:"Pick them up.",talk:"They are berries."},
+  stone:{look:"Ancient stone with runes: THE CRYSTAL CAVE HOLDS THE BLIND KEY. THE KEY OPENS WHAT EYES CANNOT SEE.",take:"Too heavy.",use:"You trace the runes.",talk:function(){G.f.bks=true;as2(5);nar("The runes glow: The Crystal Cave holds the Blind Key.");}},
+  fsouth:{look:"Road south to village.",take:"...",talk:"...",walk:function(){gs('village');},use:function(){gs('village');}},
+  fnorth:{look:"Road north to mountains.",take:"...",talk:"...",walk:function(){gs('mountain');},use:function(){gs('mountain');}},
+  fswamp:{look:"A murky path west to the swamp.",take:"...",talk:"...",walk:function(){gs('swamp');},use:function(){gs('swamp');}}
+},
+swamp:{
+  witch:{look:"Swamp Witch Grela crouching by a fire. Eyes sharp as knives.",take:"Cannot.",use:"...",talk:function(){od('witch',[{t:"Who are you?",r:"Grela. Malachar flooded my swamp with dark magic. I will help you for a price."},{t:"What is your price?",r:"Bring me swamp reeds, a dead catfish, and the fish bone from that dreadful tavern. I will brew a Veil Smoke Bomb.",fn:function(){as2(5);}},{t:"I have the ingredients.",r:function(){if(G.inv.includes('reeds')&&G.inv.includes('catfish')&&G.inv.includes('fishbone')){ri2('reeds');ri2('catfish');ri2('fishbone');ai('smoke');as2(30);return "Excellent! Veil Smoke Bomb — throw it to vanish momentarily.";}return "You still need swamp reeds, dead catfish, and fish bone from the tavern.";},fn:function(){}},{t:"Tell me about Malachar.",r:"His name is Osric. He fears mirrors. His staff channels his immortality — shatter it with a crystal shard from the mountain cave.",fn:function(){G.f.mk=true;G.f.tn=true;as2(8);}},{t:"Farewell.",r:"Go carefully.",end:true,fn:function(){cd();}}]);}},
+  reeds:{look:"Tall reeds at the swamp edge.",take:function(){if(!G.f.gr){G.f.gr=true;ai('reeds');as2(5);nar('You pull up swamp reeds.');}else nar('Got them.');},use:"Pick them up.",talk:"..."},
+  fish:{look:"A dead catfish. The smell is remarkable.",take:function(){if(!G.f.gf){G.f.gf=true;ai('catfish');as2(5);nar('You pick up the dead catfish.');}else nar('Got it.');},use:"Pick it up.",talk:"Dead fish."},
+  ghost:{look:"A translucent flickering figure.",take:"Cannot.",use:"...",talk:function(){od('ghost',[{t:"Who are you?",r:"Cedric — court wizard. Malachar trapped my spirit here a century ago. I hate him enormously.",fn:function(){as2(5);}},{t:"How do I free you?",r:"Return the Sunstone to its altar. Its light breaks all of Malachar's curses.",fn:function(){as2(5);}},{t:"Malachar's weakness?",r:"His staff channels all his power. Shatter it with a crystal shard from the cave near the mountain pass.",fn:function(){as2(8);G.f.sw=true;}},{t:"Farewell.",r:"*mournful wailing*",end:true,fn:function(){cd();}}]);}},
+  chest:{look:"A partially sunken chest in the shallows.",take:"Too heavy and wet.",talk:"It is a chest.",use:function(){if(G.inv.includes('rope')&&!G.f.co){G.f.co=true;ai('scroll');as2(15);nar('You drag the chest out with rope! Inside: an ancient scroll with the Unbinding spell!');}else if(G.f.co){nar('Already emptied.');}else nar('Too deep. A rope might help.');}},
+  seast:{look:"Road east to forest.",take:"...",talk:"...",walk:function(){gs('forest');},use:function(){gs('forest');}}
+},
+library:{
+  libr:{look:"Librarian Oswin — ancient and thin.",take:"Cannot.",use:"...",talk:function(){od('librarian',[{t:"I seek knowledge of Malachar.",r:"Show me a valid library pass and I will let you read about him."},{t:"I have a library pass.",r:function(){if(G.inv.includes('libpass')){G.f.gli=true;as2(15);return "Malachar's staff is the anchor of his immortality. Shatter it with a crystal. His true name Osric weakens his seals. A mirror shown to him paralyses him.";}return "Need a valid library pass.";},fn:function(){}},{t:"Farewell.",r:"Return the books you borrow!",end:true,fn:function(){cd();}}]);}},
+  shelfa:{look:"History books.",take:function(){if(!G.f.rh){G.f.rh=true;as2(5);nar("You read: The Sunstone has been the heart of Ashenmere for centuries. Without it the kingdom falls into permanent shadow within one full moon.");}else nar('Already read.');},use:"Read them.",talk:"..."},
+  shelfb:{look:"Magic books. One is about sorcerers.",take:function(){if(!G.f.rm){G.f.rm=true;as2(5);G.f.mk=true;nar("You read: A mirror shown to a sorcerer who fears his true self will paralyse him momentarily.");}else nar('Already read.');},use:"Read them.",talk:"..."},
+  tome:{look:"An open book about Malachar.",take:"Library property.",talk:"...",use:function(){if(!G.f.rt2){G.f.rt2=true;as2(10);G.f.sw=true;G.f.gli=true;nar("The tome reads: Malachar — born Osric of Vorn. His staff is the anchor of his immortality. Shatter it with a resonant crystal shard.");}else nar('Already read.');}},
+  wall:{look:function(){return G.f.mdf?"A hidden door, now open.":"A stone wall with a strange reflective patch.";},take:"It is a wall.",talk:"...",use:function(){if(G.inv.includes('mirror')&&!G.f.mdf){G.f.mdf=true;as2(20);ai('blindkey');nar('You hold the mirror up — the wall SHIMMERS and a door appears! Inside: the Blind Key, made of crystallised light!');}else if(G.f.mdf){nar('Already open.');}else nar('Something reflective might reveal what is hidden here.');}},
+  lexit:{look:"Library exit.",take:"...",talk:"...",walk:function(){gs('forest');},use:function(){gs('forest');}}
+},
+mountain:{
+  troll:{look:"A massive troll with teeth like boulders and a crown of twisted iron.",take:"Cannot take a troll.",talk:function(){od('troll',[{t:"Let me pass.",r:"GRORK not let anyone pass! Unless you give Grork TWO shiny things. Grork LOVES shiny!"},{t:"What if I give you gold?",r:"OOOOH! Gold very shiny! Give Grork TWO shiny things and Grork step aside!"},{t:"Farewell.",r:"Come back with SHINY!",end:true,fn:function(){cd();}}]);},use:function(){var coins=G.inv.filter(function(i){return['gold_coin','lucky_coin','token','amulet'].includes(i);});if(coins.length>=2){coins.slice(0,2).forEach(function(c){ri2(c);});as2(25);G.f.troll_paid=true;nar('You toss two shiny things! The troll squeals with delight and steps aside!');}else if(coins.length===1){nar('The troll wants TWO shiny things!');}else nar('Nothing shiny enough.');}},
+  bridge:{look:function(){return G.f.troll_paid?"Bridge clear! The troll counts his treasures.":"The troll blocks the bridge.";},take:"Too heavy.",talk:"It is a bridge.",use:function(){if(G.f.troll_paid)gs('tower');else nar("The troll won't let you!");},walk:function(){if(G.f.troll_paid)gs('tower');else nar('The troll blocks your path.');}},
+  mrope:{look:"A coil of strong rope.",take:function(){if(!G.f.gr2){G.f.gr2=true;ai('rope');as2(5);nar('You take the rope.');}else nar('Got it.');},use:"Pick it up.",talk:"It is rope."},
+  caven:{look:"A dark cave entrance. Crystals glitter inside.",take:"...",talk:"The cave hums faintly.",walk:function(){gs('cave');},use:function(){gs('cave');}},
+  msouth:{look:"Road south through the forest.",take:"...",talk:"...",walk:function(){gs('forest');},use:function(){gs('forest');}},
+  mnorth:{look:function(){return G.f.troll_paid?"Road north to Malachar's Tower!":"The troll blocks this road.";},take:"...",talk:"...",walk:function(){if(G.f.troll_paid)gs('tower');else nar('Troll blocks the way.');},use:function(){if(G.f.troll_paid)gs('tower');else nar('Troll blocks the way.');}}
+},
+cave:{
+  crystalw:{look:"Magnificent crystals covering every surface. They hum with magical resonance.",take:function(){if(G.inv.includes('pickaxe')&&!G.f.gc){G.f.gc=true;ri2('pickaxe');ai('crystal');as2(20);nar('You chip a crystal shard free with the pickaxe! It glows with magical energy.');}else if(G.f.gc){nar('Already got one.');}else nar('Too hard by hand. Need a tool.');},use:function(){if(G.inv.includes('pickaxe')&&!G.f.gc){G.f.gc=true;ri2('pickaxe');ai('crystal');as2(20);nar('You use the pickaxe to chip free a glowing crystal shard!');}else nar('Need a pickaxe.');},talk:"The crystals hum at you."},
+  snake:{look:"A 20-foot snake with scales like black iron.",take:"Absolutely not.",talk:function(){nar("The snake hisses. You do not speak snake.");},use:function(){if(G.inv.includes('smoke')&&!G.f.ss2){G.f.ss2=true;ri2('smoke');as2(15);nar('You throw the smoke bomb! The snake slumps, stunned!');}else if(G.inv.includes('ale')&&!G.f.ss2){G.f.ss2=true;ri2('ale');as2(10);nar('You pour the ale. The snake drinks it and falls into a contented stupor.');}else if(G.f.ss2){nar('Still dazed. Move quickly!');}else nar('Need to deal with the snake somehow...');}},
+  pickw:{look:"An old pickaxe stuck deep in the cave wall.",take:function(){if(!G.f.gpi){G.f.gpi=true;ai('pickaxe');as2(10);nar('You wrench the pickaxe free!');}else nar('Got it.');},use:"Pull it out.",talk:"Pickaxe in rock."},
+  cvchest:{look:function(){return G.f.ss2?"The chest is accessible now!":"The snake is coiled near the chest.";},take:"Cannot.",talk:"It is a chest.",use:function(){if(G.f.ss2&&!G.f.cco){G.f.cco=true;as2(20);ai('blindkey');nar('With the snake dazed you open the chest! Inside: the Blind Key — made of crystallised light.');}else if(G.f.cco){nar('Already emptied.');}else nar("Cannot get past the snake.");}},
+  cvexit:{look:"Cave exit.",take:"...",talk:"...",walk:function(){gs('mountain');},use:function(){gs('mountain');}}
+},
+castle:{
+  guard:{look:"A tired castle guard. Dented armor, hollow eyes.",take:"Cannot.",use:"...",talk:function(){od('guard',[{t:"Let me in.",r:"Castle is sealed. Need a castle token. Some tradespeople have them."},{t:"I have a token.",r:function(){if(G.inv.includes('token')){ri2('token');as2(20);G.f.ce=true;return "Fine. The armoury is to your left — there is a silver amulet in there.";}return "No token. Cannot let you through.";},fn:function(){if(G.f.ce&&!G.f.gca){G.f.gca=true;ai('amulet');as2(10);nar('You find a silver amulet in the armoury!');}}},{t:"Farewell.",r:"Stay safe.",end:true,fn:function(){cd();}}]);}},
+  cgate:{look:function(){return G.f.ce?"The gate is open.":"A massive sealed gate.";},take:"...",talk:"It is a gate.",use:function(){if(G.f.ce&&!G.f.gca){G.f.gca=true;ai('amulet');as2(10);nar('Silver amulet found in the armoury!');}else if(G.f.gca){nar('Already been.');}else nar("Need the guard's permission.");},walk:function(){if(G.f.ce&&!G.f.gca){G.f.gca=true;ai('amulet');as2(10);nar('Silver amulet found!');}else nar('Sealed.');}},
+  wwell:{look:"A wishing well. Throw a coin, make a wish.",take:"Cannot.",talk:function(){nar(G.f.wd?"The well whispers: Remember — his name is Osric.":"The well gurgles. Perhaps it wants an offering.");},use:function(){if(G.inv.includes('gold_coin')&&!G.f.wd){G.f.wd=true;ri2('gold_coin');as2(15);G.f.tn=true;nar("You throw the coin in. The well GLOWS. A voice says: His birth name is OSRIC. Speak it and his power wavers.");}else if(G.f.wd){nar('Already wished.');}else nar('Maybe toss a coin in?');}},
+  statue:{look:"Statue of Sir Valen — Champion of Ashenmere. He never gave up.",take:"Cannot.",use:"You stand straighter. Slightly more heroic.",talk:function(){as2(5);nar('You talk to the statue. It approves. Five bonus points.');}},
+  csouth:{look:"Road south to mountain.",take:"...",talk:"...",walk:function(){gs('mountain');},use:function(){gs('mountain');}}
+},
+tower:{
+  mal:{look:"Malachar — gaunt, robed in midnight black, eyes like burning coals. His staff crackles.",take:"Cannot.",talk:function(){od('malachar',[{t:"Return the Sunstone!",r:"Ha! The Sunstone is mine. Its power sustains my immortality."},{t:"I know your name, Osric.",r:function(){if(G.f.tn){G.f.ns=true;as2(20);return "*staggers* How do you know that name?! The seal weakens...";}return "Malachar laughs. That means nothing.";},fn:function(){}},{t:"I will shatter your staff.",r:function(){if(G.inv.includes('crystal')&&(G.f.ns||G.f.ms)){cd();G.f.md=true;as2(40);ri2('crystal');return "You hurl the crystal shard! The staff SHATTERS with a sound like a thousand bells! Malachar screams as power drains from him and he flees!";}else if(G.inv.includes('crystal'))return "Malachar laughs: Without breaking my seals first, you cannot!";else return "Malachar sneers: With what?";},fn:function(){}},{t:"Farewell for now.",r:"Running? Wise.",end:true,fn:function(){cd();}}]);},use:function(){if(G.inv.includes('mirror')&&!G.f.ms){G.f.ms=true;as2(10);nar('You hold up the mirror! Malachar SCREAMS and recoils. My true self! AWAY! He staggers helplessly.');}else if(G.inv.includes('crystal')&&(G.f.ms||G.f.ns)&&!G.f.md){G.f.md=true;as2(40);ri2('crystal');nar('Crystal at the distracted Malachar — CRACK! The staff SHATTERS! He wails as his immortality drains away and flees. YOU DID IT!');}else if(G.f.md){nar('He is gone.');}else nar('Need to weaken him first. Talk to him.');}},
+  sstone:{look:function(){return G.f.md?"The Sunstone pulses with warm golden light!":"Malachar guards it.";},take:function(){if(G.f.md&&!G.f.gs){G.f.gs=true;ai('sunstone');as2(50);nar('You lift the Sunstone! Golden light blazes! THE SUNSTONE IS YOURS! Return it to Ashenmere!');endGame();}else if(G.f.gs){nar('You have it!');}else nar('Malachar guards it.');},use:function(){if(G.f.gs)endGame();else nar('Defeat Malachar first.');}},
+  cage:{look:function(){return G.f.cage_open?"Cage open — Mina is free.":"An iron cage. A frail old woman peers out desperately.";},take:"Cannot.",talk:function(){if(!G.f.cage_open){od('mina',[{t:"Who are you?",r:"Mina — herbalist! Get the iron key from the village well! His true name is OSRIC and his staff must be shattered with a crystal!",fn:function(){G.f.tn=true;G.f.sw=true;as2(5);}},{t:"Farewell.",r:"Get that key!",end:true,fn:function(){cd();}}]);}else nar("Mina smiles. You have everything. Go defeat him!");},use:function(){if(G.inv.includes('iron_key')&&!G.f.cage_open){G.f.cage_open=true;ri2('iron_key');as2(20);G.f.tn=true;nar("The key fits! Mina stumbles free. Thank you! His true name is OSRIC — speak it!");}else if(G.f.cage_open){nar('Already free.');}else nar('Locked. Need a key.');}},
+  tscroll:{look:function(){return G.f.gts?"Dusty floor.":"A dropped scroll.";},take:function(){if(!G.f.gts){G.f.gts=true;ai('scroll');as2(10);nar("The scroll reads: My power is my staff. My fear is my face. My name is my undoing. — O.");}else nar('Got it.');},use:"Pick it up.",talk:"..."},
+  tsouth:{look:"Road south.",take:"...",talk:"...",walk:function(){gs('mountain');},use:function(){gs('mountain');}}
+}
+};
+
+function endGame(){
+  var db=document.getElementById('dlg');db.style.display='block';G.dlg=true;
+  document.getElementById('dlgspk').textContent='VICTORY — THE KINGDOM IS SAVED!';
+  document.getElementById('dlgtxt').textContent='You return the Sunstone to Ashenmere! Golden light blazes across the kingdom. Crops spring back to life. The ghost of Cedric is finally at peace. Old Aldric weeps with joy. Songs will be sung about you for a hundred years. Final Score: '+G.score+'/250';
+  var dc=document.getElementById('dlgch');dc.innerHTML='';
+  if(G.score<250){var m=document.createElement('div');m.style.cssText='font-size:11px;color:#c8b47a;margin-top:6px';m.textContent='Missed some secrets! Try: feeding the rat, the wishing well, visiting castle and cave, exploring the swamp, talking to everyone.';dc.appendChild(m);}
+  var nb=document.createElement('button');nb.className='dc';nb.textContent='Play Again';nb.onclick=function(){ng();};dc.appendChild(nb);
+}
+function hero(x,y){X.save();X.translate(x,y);X.fillStyle='#4a7cc7';X.fillRect(-8,-28,16,18);X.fillStyle='#f5d5a0';X.beginPath();X.arc(0,-34,8,0,Math.PI*2);X.fill();X.fillStyle='#8b5e3c';X.fillRect(-8,-42,16,10);var lo=G.hw?(G.af%2===0?3:-3):0;X.fillStyle='#2a4a8a';X.fillRect(-6,-10,5,16+lo);X.fillRect(1,-10,5,16-lo);X.fillStyle='#c0392b';X.beginPath();X.moveTo(-8,-26);X.lineTo(-13,-6);X.lineTo(-8,-10);X.closePath();X.fill();X.restore();}
+function stars(){[[50,20],[150,40],[260,15],[410,30],[510,10],[610,45],[660,25]].forEach(function(s){X.fillStyle='#ffffa0';X.fillRect(s[0],s[1],2,2);});}
+function drawVillage(){
+  X.fillStyle='#1a0a2e';X.fillRect(0,0,W,150);X.fillStyle='#4a2060';X.fillRect(0,120,W,30);stars();
+  X.fillStyle='#2d1f0e';X.fillRect(0,150,W,150);X.fillStyle='#3d2b14';X.fillRect(0,260,W,40);
+  X.fillStyle='#4a3820';X.beginPath();X.moveTo(300,0);X.lineTo(340,0);X.lineTo(365,300);X.lineTo(260,300);X.closePath();X.fill();
+  X.fillStyle='#5a3010';X.fillRect(38,148,98,118);X.fillStyle='#3a1a00';X.fillRect(38,148,98,18);X.fillStyle='#2a1000';X.fillRect(88,208,22,30);X.fillStyle='#8a5020';X.fillRect(46,178,28,22);X.fillStyle='#ff6600';X.fillRect(48,180,24,18);
+  X.fillStyle='#6a5040';X.beginPath();X.arc(178,200,24,0,Math.PI*2);X.fill();X.fillStyle='#4a3020';X.beginPath();X.arc(178,200,24,Math.PI,0,false);X.fill();X.fillStyle='#8a6040';X.fillRect(156,188,5,24);X.fillRect(195,188,5,24);X.fillStyle='#5a4030';X.fillRect(149,185,56,8);
+  if(!G.f.ct){X.fillStyle='#ffd700';X.beginPath();X.arc(230,255,4,0,Math.PI*2);X.fill();}
+  X.fillStyle='#6a4a20';X.fillRect(292,186,58,60);X.fillStyle='#e8d090';X.fillRect(298,192,44,44);X.fillStyle='#8a6030';for(var i=0;i<4;i++)X.fillRect(301,198+i*9,38,2);
+  X.fillStyle='#7a4a20';X.fillRect(470,108,130,142);X.fillStyle='#4a2000';X.beginPath();X.moveTo(466,108);X.lineTo(535,72);X.lineTo(604,108);X.closePath();X.fill();X.fillStyle='#2a1000';X.fillRect(516,172,22,34);X.fillStyle='#ffcc44';X.fillRect(480,138,22,18);X.fillRect(540,138,22,18);
+  if(!G.f.aldric_gone){X.fillStyle='#8a7060';X.fillRect(386,206,14,40);X.fillStyle='#f0d0a0';X.beginPath();X.arc(393,198,8,0,Math.PI*2);X.fill();X.fillStyle='#e8e0c0';X.fillRect(385,191,16,8);}
+  X.fillStyle='#1a0808';X.fillRect(0,148,34,124);
+  if(G.f.tavern_known){X.fillStyle='#ff4444';X.font='10px serif';X.textAlign='center';X.fillText('?',17,195);}
+  X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('^ Forest',340,18);
+}
+function drawInn(){
+  X.fillStyle='#2a1808';X.fillRect(0,0,W,300);X.fillStyle='#5a3818';X.fillRect(0,0,W,18);X.fillRect(0,282,W,18);X.fillStyle='#4a2808';for(var i=0;i<13;i++)X.fillRect(i*54,18,3,264);X.fillStyle='#3a2010';for(var i=0;i<5;i++)X.fillRect(0,250+i*10,W,5);
+  X.fillStyle='#4a3020';X.fillRect(48,138,104,150);X.fillStyle='#2a1800';X.fillRect(64,168,72,120);X.fillStyle='#ff6600';X.beginPath();X.moveTo(74,270);X.lineTo(100,198);X.lineTo(126,270);X.closePath();X.fill();X.fillStyle='#ff9900';X.beginPath();X.moveTo(85,270);X.lineTo(100,218);X.lineTo(115,270);X.closePath();X.fill();
+  X.fillStyle='#6a4020';X.fillRect(396,175,248,80);X.fillStyle='#8a5828';X.fillRect(392,170,256,10);X.fillStyle='#c87040';X.fillRect(470,178,65,100);X.fillStyle='#f0d0a0';X.beginPath();X.arc(502,168,14,0,Math.PI*2);X.fill();X.fillStyle='#7a5030';X.fillRect(186,178,65,90);X.fillStyle='#f0d0a0';X.beginPath();X.arc(218,170,12,0,Math.PI*2);X.fill();
+  if(!G.f.ga){X.fillStyle='#c8a040';X.fillRect(336,215,36,25);X.fillStyle='#f0d070';X.fillRect(338,211,32,8);}
+  X.fillStyle='#6a4020';X.fillRect(256,238,128,14);X.fillRect(266,252,14,38);X.fillRect(356,252,14,38);X.fillStyle='#2a1000';X.fillRect(290,262,100,38);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('v Exit',340,292);
+}
+function drawDirtyTavern(){
+  X.fillStyle='#0f0a04';X.fillRect(0,0,W,300);X.fillStyle='#2a1a08';for(var i=0;i<W;i+=40)X.fillRect(i,0,2,300);X.fillStyle='#1a1008';for(var i=0;i<300;i+=28)X.fillRect(0,i,W,2);
+  X.fillStyle='#3a2808';X.fillRect(378,165,184,110);X.fillStyle='#2a1800';X.fillRect(376,161,188,8);X.fillStyle='#4a3010';X.fillRect(413,155,82,118);X.fillStyle='#f0c880';X.beginPath();X.arc(454,145,16,0,Math.PI*2);X.fill();
+  X.fillStyle='#5a4020';X.fillRect(98,220,102,62);X.fillStyle='#4a3010';X.fillRect(86,216,128,10);X.fillStyle='#c8a050';X.fillRect(226,230,42,55);X.fillStyle='#8a6030';X.fillRect(224,228,46,8);
+  X.fillStyle='#654321';X.fillRect(220,196,58,98);X.fillStyle='#f0c080';X.beginPath();X.arc(249,188,12,0,Math.PI*2);X.fill();
+  X.fillStyle='#6a5030';X.fillRect(553,164,74,110);X.fillStyle='#4a3818';X.beginPath();X.arc(590,164,37,Math.PI,0);X.fill();X.fillStyle='#8a7050';X.fillRect(540,124,92,44);for(var i=0;i<6;i++){X.fillStyle=i%2===0?'#4a3020':'#3a2010';X.fillRect(546+i*12,128,10,38);}
+  X.fillStyle='#6a4020';X.beginPath();X.arc(150,252,18,0,Math.PI*2);X.fill();X.fillStyle='#c84020';X.beginPath();X.arc(148,248,6,0,Math.PI*2);X.fill();X.beginPath();X.arc(158,253,6,0,Math.PI*2);X.fill();
+  if(!G.f.tc){X.fillStyle='#c8b420';X.beginPath();X.arc(318,260,10,0,Math.PI*2);X.fill();}
+  X.fillStyle='#888';X.font='10px serif';X.textAlign='center';X.fillText('Who would come here?',340,16);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('v Exit',340,292);
+}
+function drawForest(){
+  X.fillStyle='#0a0820';X.fillRect(0,0,W,140);stars();X.fillStyle='#1a1008';X.fillRect(0,140,W,160);X.fillStyle='#251808';X.fillRect(0,254,W,46);
+  X.fillStyle='#3a2a14';X.beginPath();X.moveTo(295,0);X.lineTo(338,0);X.lineTo(375,300);X.lineTo(258,300);X.closePath();X.fill();X.fillStyle='#2a1808';X.fillRect(0,140,38,160);
+  [[62,78],[182,58],[452,68],[572,58],[648,88]].forEach(function(t){X.fillStyle='#3a2010';X.fillRect(t[0]-14,t[1]+58,28,190);X.fillStyle='#1a4010';X.beginPath();X.moveTo(t[0],t[1]);X.lineTo(t[0]-52,t[1]+98);X.lineTo(t[0]+52,t[1]+98);X.closePath();X.fill();X.fillStyle='#153510';X.beginPath();X.moveTo(t[0],t[1]-28);X.lineTo(t[0]-43,t[1]+68);X.lineTo(t[0]+43,t[1]+68);X.closePath();X.fill();});
+  X.fillStyle='#4a2808';X.fillRect(540,128,75,148);X.fillStyle='#2a1000';X.beginPath();X.arc(562,218,18,0,Math.PI*2);X.fill();X.fillStyle='#1a3010';X.beginPath();X.moveTo(540,128);X.lineTo(502,72);X.lineTo(595,82);X.lineTo(590,128);X.closePath();X.fill();
+  X.fillStyle='#7a1080';X.beginPath();X.ellipse(130,223,20,12,0,Math.PI,0);X.fill();X.fillStyle='#ffffa0';[[120,217],[138,212],[130,209]].forEach(function(s){X.beginPath();X.arc(s[0],s[1],2.5,0,Math.PI*2);X.fill();});X.fillStyle='#c870d0';X.fillRect(126,223,8,18);
+  if(!G.f.gb){X.fillStyle='#1a3010';X.fillRect(240,231,40,24);['#ff3030','#ff5050','#ff4040'].forEach(function(c,i){X.fillStyle=c;X.beginPath();X.arc(248+i*8,239,3.5,0,Math.PI*2);X.fill();});}
+  if(!G.f.fh){X.fillStyle='#d05020';X.fillRect(390,226,50,28);X.beginPath();X.arc(436,228,11,0,Math.PI*2);X.fill();X.fillStyle='#ffffa0';X.beginPath();X.arc(441,224,4,0,Math.PI*2);X.fill();X.fillStyle='#8a2010';X.fillRect(388,250,12,8);}
+  X.fillStyle='#6a6a40';X.fillRect(194,174,54,58);X.fillStyle='#4a4a28';X.fillRect(198,178,46,50);
+  X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('^ Mountains',340,18);X.fillText('v Village',340,288);X.fillText('<Swamp',20,175);
+}
+function drawSwamp(){
+  X.fillStyle='#0a1008';X.fillRect(0,0,W,300);X.fillStyle='#151e10';X.fillRect(0,198,W,102);X.fillStyle='#0d1a0a';X.fillRect(50,218,580,78);X.fillStyle='#1a2808';for(var i=0;i<8;i++)X.fillRect(30+i*80,198,25,78);X.fillStyle='#2a3a18';for(var i=0;i<5;i++){X.beginPath();X.arc(80+i*120,213,30+i%2*10,0,Math.PI*2);X.fill();}
+  X.fillStyle='#6a5020';X.beginPath();X.arc(510,118,35,0,Math.PI*2);X.fill();X.fillStyle='#ff6600';X.beginPath();X.arc(510,118,20,0,Math.PI*2);X.fill();X.fillStyle='#ff9900';X.beginPath();X.arc(510,118,10,0,Math.PI*2);X.fill();
+  X.fillStyle='#704030';X.fillRect(490,158,82,112);X.fillStyle='#e0b080';X.beginPath();X.arc(531,152,16,0,Math.PI*2);X.fill();X.fillStyle='#504028';X.fillRect(521,142,20,13);
+  X.fillStyle='#204018';for(var i=0;i<4;i++)X.fillRect(142+i*18,215,8,55);
+  if(!G.f.gr){X.fillStyle='#4a6828';for(var i=0;i<6;i++){X.fillRect(143+i*10,213,4,52);X.fillStyle='#6a8838';X.beginPath();X.arc(145+i*10,212,5,0,Math.PI*2);X.fill();X.fillStyle='#4a6828';}}
+  if(!G.f.gf){X.fillStyle='#4a4030';X.fillRect(285,257,58,27);X.fillStyle='#6a6048';X.fillRect(287,260,54,20);}
+  X.fillStyle='#c0d0ff';X.globalAlpha=0.6;X.fillRect(230,124,65,100);X.globalAlpha=1;X.fillStyle='#8090cc';X.fillRect(240,130,45,90);X.fillStyle='#b0c0ee';X.fillRect(252,124,20,15);
+  X.fillStyle='#5a4020';X.fillRect(546,218,74,50);X.fillStyle='#3a2810';X.fillRect(549,222,68,42);X.fillStyle='#8a6030';X.fillRect(563,236,12,12);
+  X.fillStyle='#2a6020';X.fillRect(636,128,44,100);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('>Forest',658,180);
+}
+function drawLibrary(){
+  X.fillStyle='#1a1408';X.fillRect(0,0,W,300);X.fillStyle='#2a1e0c';X.fillRect(0,0,W,22);X.fillRect(0,278,W,22);X.fillStyle='#3a2810';for(var i=0;i<18;i++)X.fillRect(i*38,0,3,300);
+  X.fillStyle='#2a1c08';X.fillRect(28,72,96,195);var bc=['#8a2020','#204a8a','#205a20','#8a8020','#5a2080','#c86020'];for(var i=0;i<18;i++){X.fillStyle=bc[i%6];X.fillRect(34+Math.floor(i/3)*15,78+i%3*54,12,46);}
+  X.fillStyle='#2a1c08';X.fillRect(555,72,96,195);for(var i=0;i<18;i++){X.fillStyle=bc[(i+2)%6];X.fillRect(560+Math.floor(i/3)*15,78+i%3*54,12,46);}
+  X.fillStyle='#5a3c18';X.fillRect(246,195,188,80);X.fillStyle='#e8d080';X.fillRect(253,198,174,70);X.fillStyle='#4a2808';for(var i=0;i<5;i++)X.fillRect(256,205+i*11,168,3);
+  X.fillStyle='#5a4020';X.fillRect(293,148,74,122);X.fillStyle='#f0d090';X.beginPath();X.arc(330,140,14,0,Math.PI*2);X.fill();X.fillStyle='#c8c0a0';X.fillRect(315,133,30,12);
+  X.fillStyle='#c0a060';X.fillRect(635,72,24,195);X.fillStyle='#2a1000';X.fillRect(290,270,100,30);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('v Exit',340,288);
+}
+function drawMountain(){
+  X.fillStyle='#0d1520';X.fillRect(0,0,W,195);stars();X.fillStyle='#2a3040';X.beginPath();X.moveTo(0,195);X.lineTo(100,78);X.lineTo(200,138);X.lineTo(330,48);X.lineTo(460,118);X.lineTo(580,68);X.lineTo(680,128);X.lineTo(680,195);X.closePath();X.fill();
+  X.fillStyle='#e8e8f0';X.beginPath();X.moveTo(330,48);X.lineTo(312,88);X.lineTo(348,88);X.closePath();X.fill();X.beginPath();X.moveTo(580,68);X.lineTo(562,98);X.lineTo(598,98);X.closePath();X.fill();
+  X.fillStyle='#2a2015';X.fillRect(0,195,W,105);X.fillStyle='#1a1510';X.fillRect(0,258,W,42);X.fillStyle='#050308';X.fillRect(195,226,295,70);
+  X.fillStyle='#5a4030';X.fillRect(216,236,252,13);for(var i=0;i<8;i++)X.fillRect(216+i*30,222,8,18);
+  if(!G.f.gr2){X.fillStyle='#c8a050';for(var i=0;i<4;i++)X.fillRect(542,202+i*5,30,4);}
+  X.fillStyle='#7a8870';X.fillRect(268,186,86,92);X.fillStyle='#6a7860';X.beginPath();X.arc(311,178,28,0,Math.PI*2);X.fill();X.fillStyle='#4a5840';X.fillRect(274,188,66,10);X.fillStyle='#ffcc00';X.fillRect(290,170,42,10);X.fillStyle='#1a1010';X.fillRect(297,179,10,8);X.fillRect(319,179,10,8);X.fillStyle='#c03020';X.fillRect(299,192,26,8);
+  X.fillStyle='#1a1010';X.fillRect(0,98,40,202);X.fillStyle='#c8a050';X.font='9px serif';X.textAlign='center';X.fillText('CAVE',20,182);
+  X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('^ Tower',340,18);X.fillText('v Forest',340,288);X.fillText('<Cave',20,96);
+}
+function drawCave(){
+  X.fillStyle='#080510';X.fillRect(0,0,W,300);var cc=['#4040a0','#6040b0','#4060c0','#8040a0','#4080b0'];
+  for(var i=0;i<40;i++){X.fillStyle=cc[i%5];var cx=50+i*16,cy=76+Math.sin(i*0.7)*40;X.beginPath();X.moveTo(cx,cy+40);X.lineTo(cx-8,cy+20);X.lineTo(cx,cy);X.lineTo(cx+8,cy+20);X.closePath();X.fill();}
+  for(var i=0;i<25;i++){X.fillStyle=cc[i%5];var cx=78+i*22,cy=258-Math.sin(i*0.5)*18;X.beginPath();X.moveTo(cx,cy-34);X.lineTo(cx-6,cy-15);X.lineTo(cx,cy);X.lineTo(cx+6,cy-15);X.closePath();X.fill();}
+  X.fillStyle='#101018';X.fillRect(96,128,212,130);
+  if(!G.f.ss2){X.fillStyle='#2a2a2a';for(var i=0;i<8;i++){X.beginPath();X.arc(376+i*12,228-Math.sin(i*0.8)*14,10,0,Math.PI*2);X.fill();}X.fillStyle='#1a1a1a';X.beginPath();X.arc(478,206,18,0,Math.PI*2);X.fill();X.fillStyle='#ff4040';X.beginPath();X.arc(483,203,4,0,Math.PI*2);X.fill();X.beginPath();X.arc(473,203,4,0,Math.PI*2);X.fill();}
+  else{X.fillStyle='#c8b47a';X.font='11px serif';X.textAlign='center';X.fillText('Snake stunned!',420,245);}
+  if(!G.f.gpi){X.fillStyle='#8a6030';X.fillRect(498,198,8,78);X.fillStyle='#5a4020';X.fillRect(488,196,28,12);}
+  if(!G.f.cco){X.fillStyle='#4a3010';X.fillRect(578,188,65,54);X.fillStyle='#8a6030';X.fillRect(588,210,12,10);}else{X.fillStyle='#2a1800';X.fillRect(578,188,65,54);}
+  X.fillStyle='#1a1010';X.fillRect(0,128,38,100);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('<Exit',19,175);
+}
+function drawCastle(){
+  X.fillStyle='#0d1020';X.fillRect(0,0,W,300);stars();X.fillStyle='#3a3545';X.fillRect(0,0,W,198);X.fillStyle='#2a2535';X.fillRect(148,48,380,250);for(var i=0;i<9;i++)X.fillRect(148+i*43,28,32,26);
+  X.fillStyle='#1a1525';X.fillRect(268,78,142,168);X.fillStyle='#0a0818';X.beginPath();X.arc(339,78,71,Math.PI,0);X.fill();if(G.f.ce){X.fillStyle='#332840';X.fillRect(288,106,102,140);}
+  X.fillStyle='#4a4555';X.fillRect(198,86,52,80);X.fillRect(478,86,52,80);X.fillStyle='#2a2535';X.fillRect(336,176,72,122);X.fillStyle='#c8a050';X.fillRect(386,210,12,18);
+  X.fillStyle='#2a2015';X.fillRect(0,198,W,102);X.fillStyle='#1a1510';X.fillRect(0,260,W,40);
+  X.fillStyle='#4a4050';X.fillRect(336,158,74,132);X.fillStyle='#f0d090';X.beginPath();X.arc(373,151,16,0,Math.PI*2);X.fill();X.fillStyle='#2a2035';X.fillRect(359,140,28,14);
+  X.fillStyle='#8a7050';X.fillRect(96,195,68,72);X.strokeStyle='#7a8878';X.lineWidth=3;X.beginPath();X.arc(130,216,18,0,Math.PI*2);X.stroke();
+  X.fillStyle='#6a5838';X.fillRect(516,146,84,122);X.fillStyle='#504028';X.fillRect(521,141,74,10);X.fillStyle='#e0d0a0';X.fillRect(531,151,26,40);X.fillRect(561,151,26,40);
+  X.fillStyle='#2a1000';X.fillRect(290,270,100,30);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('v Mountain',340,288);
+}
+function drawTower(){
+  X.fillStyle='#050310';X.fillRect(0,0,W,300);stars();
+  if(G.af%60<5){X.strokeStyle='#e0e8ff';X.lineWidth=2;X.beginPath();X.moveTo(580,0);X.lineTo(556,76);X.lineTo(574,76);X.lineTo(540,155);X.stroke();}
+  X.fillStyle='#1a1020';X.fillRect(218,18,242,282);X.fillStyle='#100a18';for(var i=0;i<8;i++)X.fillRect(218+i*30,0,20,26);
+  X.fillStyle='#4a0070';X.fillRect(266,56,54,68);X.fillRect(358,56,54,68);X.fillStyle='#8000a0';X.beginPath();X.arc(293,56,27,Math.PI,0);X.fill();X.beginPath();X.arc(385,56,27,Math.PI,0);X.fill();
+  X.fillStyle='#0a0010';X.fillRect(303,195,72,105);X.beginPath();X.arc(339,195,36,Math.PI,0);X.fill();X.fillStyle='#151010';X.fillRect(0,278,W,22);
+  if(!G.f.md){X.fillStyle='#0a0010';X.fillRect(296,116,60,120);X.fillStyle='#f0d0a0';X.beginPath();X.arc(326,108,15,0,Math.PI*2);X.fill();X.fillStyle='#1a0030';X.fillRect(308,94,38,17);X.fillStyle='#8000ff';X.beginPath();X.arc(320,104,4,0,Math.PI*2);X.fill();X.beginPath();X.arc(335,104,4,0,Math.PI*2);X.fill();X.strokeStyle='#8a6040';X.lineWidth=3;X.beginPath();X.moveTo(354,126);X.lineTo(370,215);X.stroke();X.fillStyle='#6000a0';X.beginPath();X.arc(354,123,7,0,Math.PI*2);X.fill();}
+  else{X.fillStyle='#c8b47a';X.font='12px serif';X.textAlign='center';X.fillText('Malachar defeated!',339,210);}
+  X.fillStyle='#3a2030';X.fillRect(308,220,64,42);X.fillStyle='#4a3040';X.fillRect(303,215,74,10);
+  if(!G.f.gs){var p=Math.sin(G.af*0.08)*0.3+0.7;X.fillStyle='rgba(255,220,50,'+p+')';X.beginPath();X.arc(340,206,14,0,Math.PI*2);X.fill();}
+  X.strokeStyle='#505050';X.lineWidth=3;X.strokeRect(82,140,90,108);for(var i=0;i<4;i++){X.beginPath();X.moveTo(97+i*22,140);X.lineTo(97+i*22,248);X.stroke();}
+  if(!G.f.cage_open){X.fillStyle='#a08060';X.fillRect(96,168,34,58);X.fillStyle='#f0d0a0';X.beginPath();X.arc(113,164,10,0,Math.PI*2);X.fill();}
+  if(!G.f.gts){X.fillStyle='#c8b060';X.fillRect(556,196,70,56);X.fillStyle='#e8d080';X.fillRect(560,200,62,48);}
+  X.fillStyle='#2a1000';X.fillRect(290,270,100,30);X.fillStyle='#ffd878';X.font='11px serif';X.textAlign='center';X.fillText('v Mountain',340,288);
+}
+function drawScene(){
+  X.clearRect(0,0,W,H);
+  var draws={village:drawVillage,inn:drawInn,dirty_tavern:drawDirtyTavern,forest:drawForest,swamp:drawSwamp,library:drawLibrary,mountain:drawMountain,cave:drawCave,castle:drawCastle,tower:drawTower};
+  if(draws[G.scene])draws[G.scene]();
+  hero(G.hx,G.hy);
+}
+
+function getHS(){return HS[G.scene]||[];}
+function getHot(x,y){return getHS().find(function(h){return x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h;});}
+
+C.addEventListener('mousemove',function(e){
+  var r=C.getBoundingClientRect(),x=(e.clientX-r.left)*(W/r.width),y=(e.clientY-r.top)*(H/r.height);
+  var h=getHot(x,y);var lbl=document.getElementById('hlbl');
+  if(h){lbl.style.display='block';lbl.textContent=h.lbl;}else lbl.style.display='none';
+});
+
+C.addEventListener('click',function(e){
+  if(G.dlg)return;
+  var r=C.getBoundingClientRect(),x=(e.clientX-r.left)*(W/r.width),y=(e.clientY-r.top)*(H/r.height);
+  var h=getHot(x,y);
+  if(!h){
+    if(G.act==='walk'){G.ht={x:x,y:y};G.hw=true;}
+    else nar('Nothing interesting there.');
+    return;
+  }
+  var scn=IT[G.scene];if(!scn){nar('Nothing to do here.');return;}
+  var it=scn[h.id];if(!it){nar('Nothing interesting there.');return;}
+  if(G.sel){
+    var fn=it.use;
+    if(typeof fn==='function')fn(G.sel);
+    else if(typeof fn==='string'){nar(fn);}
+    else nar("That does not work here.");
+    G.sel=null;ri();return;
+  }
+  var a=G.act;
+  if(a==='walk'&&it.walk){var wf=it.walk;if(typeof wf==='function')wf();else nar(wf);return;}
+  if(!it[a])a='look';
+  var af=it[a];
+  if(typeof af==='function'){var res=af();if(typeof res==='string')nar(res);}
+  else if(typeof af==='string'){nar(af);}
+  else nar('Nothing happens.');
+});
+
+function loop(){
+  G.af++;
+  if(G.ht&&G.hw){
+    var dx=G.ht.x-G.hx,dy=G.ht.y-G.hy,d=Math.sqrt(dx*dx+dy*dy);
+    if(d<3){G.hw=false;G.ht=null;}
+    else{G.hx+=dx/d*3;G.hy+=dy/d*3;}
+  }
+  drawScene();
+  requestAnimationFrame(loop);
+}
+
+gs('village');
+loop();
+</script>
+</body>
+</html>
